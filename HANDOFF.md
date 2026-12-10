@@ -10,11 +10,12 @@ A minimal Obsidian plugin that registers a markdown code block processor for the
 
 ## File map
 
-TODO: Change the description so that `main.js` does not contain everything, it is the entry point to `src/`
-
 ```
 manifest.json     Obsidian plugin manifest (id: inline-graph), repo root
-main.js           Everything: parser, force simulation, SVG renderer, plugin class, repo root
+main.js           Bundled output from src/main.ts, repo root
+src/main.ts       Plugin class and code block processor
+src/graph/        Graph model, parser, and renderer entry point
+src/graph/renderer/ SVG helpers, positioning, interactions, and simulation
 styles.css        CSS classes toggled from main.js (see "Dev tooling" re: why this exists), repo root
 versions.json     minAppVersion mapping, required if submitted to the community plugin store
 package.json      Dev tooling only (eslint, smoke test) — not part of the shipped plugin
@@ -30,13 +31,13 @@ For manual installs, copy `manifest.json` and `main.js` into a folder named `inl
 
 We deliberately chose "move" over "duplicate" (keeping a second copy under `inline-graph/` in sync with the root copy) because a duplicate is a drift hazard: every future version bump would require remembering to update both copies, and a stale duplicate would fail store validation silently. A single root copy has no such failure mode.
 
-`main.js` is plain CommonJS (`require('obsidian')`, `module.exports`). Obsidian loads it directly, which is why there is no build step. If you ever add npm dependencies you will need to introduce esbuild/rollup and bundle to `main.js`; until then, do not.
+`main.js` is bundled CommonJS output. Run `npm run build` to compile and bundle `src/main.ts` with esbuild; `obsidian` remains external for the plugin loader.
 
-## main.js structure
+## Source structure
 
 Three sections, top to bottom:
 
-### 1. `parseGr(source)`
+### 1. `GrParser` (`src/graph/parser.ts`)
 
 Regex-based, intentionally forgiving. Splits the block at the first `[` into an edge part and a metadata part.
 
@@ -48,9 +49,9 @@ Regex-based, intentionally forgiving. Splits the block at the first `[` into an 
 
 Known limitation: ids are `\w`-only, so no spaces/CJK in ids (use `name` for display). Quotes inside `text` values are not escapable.
 
-### 2. Renderer + simulation (`render(container, nodes, edges)`)
+### 2. Renderer (`src/graph/renderer.ts` and `src/graph/renderer/`)
 
-- Builds one `<svg>` (100% width; height = per-block `height` directive or the `HEIGHT` constant, 320px) plus an absolutely positioned tooltip `<div>` inside the block container.
+- `renderer.ts` coordinates the SVG, tooltip, nodes, links, interactions, and simulation. `renderer/svg.ts` creates SVG elements and arrowheads; `renderer/types.ts` defines positioned nodes and initial layout; `renderer/interactions.ts` handles hover and drag; `renderer/simulation.ts` owns the force loop and drawing.
 - A `<defs><marker>` arrowhead is created per block with a randomized id (`url(#id)` resolves document-wide, so a fixed id would clash when a note has several graphs). Directed lines get `marker-end`, and `draw()` shortens their target endpoint by `R + 3` so the arrowhead sits at the circle's edge instead of underneath it.
 - Initial node positions on a ring to avoid degenerate overlaps.
 - Simulation per tick:

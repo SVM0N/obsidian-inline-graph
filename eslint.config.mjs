@@ -3,7 +3,29 @@ import obsidianmd from "eslint-plugin-obsidianmd";
 import tsparser from "@typescript-eslint/parser";
 
 export default defineConfig([
+  {
+    // Bundled output is generated from src/main.ts and is not source lint input.
+    ignores: ["main.js"],
+  },
   ...obsidianmd.configs.recommended,
+  {
+    // package.json contains dev tooling and its lockfile-style dependency set;
+    // the plugin itself bundles no package dependencies.
+    files: ["package.json"],
+    rules: {
+      "depend/ban-dependencies": "off",
+    },
+  },
+  {
+    // The recommended Obsidian config enables type-aware TypeScript rules.
+    // Point the parser at the project so those rules can read type information.
+    files: ["src/**/*.ts"],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+      },
+    },
+  },
   {
     // The recommended config only wires JSON-language linting up for
     // package.json; manifest.json (the file the community-store review

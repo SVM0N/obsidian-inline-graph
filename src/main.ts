@@ -1,7 +1,12 @@
 "use strict";
 
 import { Plugin } from "obsidian";
-import { deserializeGraph, GrParser, parseGr, serializeGraph } from "./graph/parser";
+import {
+  deserializeGraph,
+  GrParser,
+  parseGr,
+  serializeGraph,
+} from "./graph/parser";
 import { render } from "./graph/renderer";
 
 class InlineGraphPlugin extends Plugin {
