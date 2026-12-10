@@ -10,8 +10,8 @@ class InlineGraphPlugin extends Plugin {
   onload() {
     this.registerMarkdownCodeBlockProcessor("gr", (source, el) => {
       try {
-        const { nodes, edges, height } = parseGr(source);
-        window.requestAnimationFrame(() => render(el, nodes, edges, height));
+        const graph = parseGr(source);
+        window.requestAnimationFrame(() => render(el, graph));
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         el.createEl("pre", { text: "gr error: " + message });

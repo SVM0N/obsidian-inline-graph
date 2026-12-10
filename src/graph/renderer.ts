@@ -1,6 +1,6 @@
 "use strict";
 
-import type { GraphEdge, GraphNode } from './parser';
+import type { Connection, Graph, Node } from './parser';
 
 const NS = 'http://www.w3.org/2000/svg';
 const R = 9; // node radius
@@ -15,7 +15,7 @@ function svgEl<K extends keyof SVGElementTagNameMap>(
   return e;
 }
 
-interface PositionedNode extends GraphNode {
+interface PositionedNode extends Node {
   x: number;
   y: number;
   vx: number;
@@ -28,16 +28,16 @@ interface PositionedNode extends GraphNode {
 interface Link {
   s: PositionedNode;
   t: PositionedNode;
-  directed: boolean;
+  connection: Connection;
   el: SVGLineElement;
 }
 
-export function render(container: HTMLElement & { empty(): void; createDiv(): HTMLDivElement }, nodes: GraphNode[], edges: GraphEdge[], blockHeight: number | null) {
+export function render(container: HTMLElement & { empty(): void; createDiv(): HTMLDivElement }, graph: Graph) {
   container.empty();
   container.classList.add('inline-graph-container');
 
   const width = Math.max(container.clientWidth, 300);
-  const height = blockHeight || HEIGHT;
+  const height = graph.height || HEIGHT;
 
   const svg = svgEl('svg', { width: '100%', height });
   svg.classList.add('inline-graph-svg');
@@ -65,7 +65,7 @@ export function render(container: HTMLElement & { empty(): void; createDiv(): HT
   const tip = container.createDiv();
   tip.classList.add('inline-graph-tooltip');
 
-  const graphNodes: PositionedNode[] = nodes.map((node) => ({
+  const graphNodes: PositionedNode[] = graph.nodes.map((node) => ({
     ...node,
     x: 0,
     y: 0,
@@ -85,11 +85,13 @@ export function render(container: HTMLElement & { empty(): void; createDiv(): HT
     n.vy = 0;
     n.fixed = false;
   });
-  const byId: Record<string, PositionedNode | undefined> = Object.fromEntries(graphNodes.map((n) => [n.id, n]));
-  const links = edges
-    .map((e) => ({ s: byId[e.source], t: byId[e.target], directed: e.directed }))
-    .filter((l): l is { s: PositionedNode; t: PositionedNode; directed: boolean } => Boolean(l.s && l.t))
-    .map((link): Link => ({ ...link, el: svgEl('line', {}) }));
+  const positionedByNode = new Map<Node, PositionedNode>(graph.nodes.map((node, index) => [node, graphNodes[index]]));
+  const links: Link[] = graph.connections.map((connection) => ({
+    s: positionedByNode.get(connection.source)!,
+    t: positionedByNode.get(connection.target)!,
+    connection,
+    el: svgEl('line', {}),
+  }));
 
   // SVG elements
   links.forEach((l) => {
@@ -97,7 +99,7 @@ export function render(container: HTMLElement & { empty(): void; createDiv(): HT
       stroke: 'var(--background-modifier-border)',
       'stroke-width': 1.5,
     });
-    if (l.directed) line.setAttribute('marker-end', `url(#${markerId})`);
+    if (l.connection.edge.directed) line.setAttribute('marker-end', `url(#${markerId})`);
     svg.appendChild(line);
     l.el = line;
   });
@@ -210,7 +212,7 @@ export function render(container: HTMLElement & { empty(): void; createDiv(): HT
     links.forEach((l) => {
       let x2 = l.t.x;
       let y2 = l.t.y;
-      if (l.directed) {
+      if (l.connection.edge.directed) {
         // stop the line at the circle's edge so the arrowhead is visible
         const dx = l.t.x - l.s.x;
         const dy = l.t.y - l.s.y;

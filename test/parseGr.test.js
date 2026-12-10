@@ -18,7 +18,7 @@ Module._load = function (request, parent, isMain) {
   }
   return originalLoad.call(this, request, parent, isMain);
 };
-const { parseGr } = require('../main.js');
+const { parseGr, serializeGraph, deserializeGraph } = require('../main.js');
 Module._load = originalLoad;
 
 let failures = 0;
@@ -34,27 +34,29 @@ function check(name, fn) {
 }
 
 check('full syntax: height directive, undirected + directed edges, metadata', () => {
-  const { nodes, edges, height } = parseGr(
+  const graph = parseGr(
     'height=480\na-b; b->c\n[\na:{name="Alpha",color="red",text="hi"}\n]'
   );
-  assert.strictEqual(height, 480);
-  assert.strictEqual(edges.length, 2);
-  assert.strictEqual(edges[0].directed, false);
-  assert.strictEqual(edges[1].directed, true);
-  const a = nodes.find((n) => n.id === 'a');
+  assert.strictEqual(graph.height, 480);
+  assert.strictEqual(graph.connections.length, 2);
+  assert.strictEqual(graph.connections[0].edge.directed, false);
+  assert.strictEqual(graph.connections[1].edge.directed, true);
+  const a = graph.nodes.find((n) => n.id === 'a');
   assert.strictEqual(a.name, 'Alpha');
   assert.strictEqual(a.color, 'red');
   assert.strictEqual(a.text, 'hi');
-  const b = nodes.find((n) => n.id === 'b');
+  const b = graph.nodes.find((n) => n.id === 'b');
   assert.strictEqual(b.name, 'b'); // default: id used as name
+  assert.strictEqual(graph.connections[0].source, a);
+  assert.strictEqual(graph.connections[0].target, b);
 });
 
 check('edges only, no metadata block, no height directive', () => {
-  const { nodes, edges, height } = parseGr('a-b; b-c');
-  assert.strictEqual(height, null);
-  assert.strictEqual(edges.length, 2);
-  assert.strictEqual(nodes.length, 3);
-  nodes.forEach((n) => {
+  const graph = parseGr('a-b; b-c');
+  assert.strictEqual(graph.height, null);
+  assert.strictEqual(graph.connections.length, 2);
+  assert.strictEqual(graph.nodes.length, 3);
+  graph.nodes.forEach((n) => {
     assert.strictEqual(n.name, n.id);
     assert.strictEqual(n.color, '');
     assert.strictEqual(n.text, '');
@@ -62,11 +64,16 @@ check('edges only, no metadata block, no height directive', () => {
 });
 
 check('id only present in metadata becomes a standalone node', () => {
-  const { nodes, edges } = parseGr('a-b [ c:{name="Solo"} ]');
-  assert.strictEqual(edges.length, 1);
-  assert.strictEqual(nodes.length, 3);
-  const c = nodes.find((n) => n.id === 'c');
+  const graph = parseGr('a-b [ c:{name="Solo"} ]');
+  assert.strictEqual(graph.connections.length, 1);
+  assert.strictEqual(graph.nodes.length, 3);
+  const c = graph.nodes.find((n) => n.id === 'c');
   assert.strictEqual(c.name, 'Solo');
+});
+
+check('serialized graph restores shared node references', () => {
+  const graph = deserializeGraph(serializeGraph(parseGr('a-b; b-c')));
+  assert.strictEqual(graph.connections[0].target, graph.connections[1].source);
 });
 
 check('throws when no nodes parse', () => {

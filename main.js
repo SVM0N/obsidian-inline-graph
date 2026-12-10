@@ -44,12 +44,12 @@ function parseGr(source) {
     metaPart = source.slice(open + 1, close !== -1 ? close : source.length);
   }
   edgePart = edgePart.replace(/:\s*$/m, "");
-  const edges = [];
+  const rawConnections = [];
   const ids = /* @__PURE__ */ new Set();
   const edgeRe = /([A-Za-z0-9_]+)\s*(->|-)\s*([A-Za-z0-9_]+)/g;
   let m;
   while (m = edgeRe.exec(edgePart)) {
-    edges.push({ source: m[1], target: m[3], directed: m[2] === "->" });
+    rawConnections.push({ sourceId: m[1], directed: m[2] === "->", targetId: m[3] });
     ids.add(m[1]);
     ids.add(m[3]);
   }
@@ -66,11 +66,18 @@ function parseGr(source) {
   if (ids.size === 0) throw new Error("no nodes found");
   const nodes = [...ids].map((id) => ({
     id,
-    name: meta[id] && meta[id].name || id,
-    color: meta[id] && meta[id].color || "",
-    text: meta[id] && meta[id].text || ""
+    name: meta[id]?.name || id,
+    color: meta[id]?.color || "",
+    text: meta[id]?.text || "",
+    metadata: { ...meta[id] || {} }
   }));
-  return { nodes, edges, height };
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const connections = rawConnections.map(({ sourceId, directed, targetId }) => ({
+    source: byId.get(sourceId),
+    edge: { directed, metadata: {} },
+    target: byId.get(targetId)
+  }));
+  return { nodes, connections, height };
 }
 
 // src/graph/renderer.ts
@@ -82,11 +89,11 @@ function svgEl(tag, attrs) {
   for (const k in attrs) e.setAttribute(k, String(attrs[k]));
   return e;
 }
-function render(container, nodes, edges, blockHeight) {
+function render(container, graph) {
   container.empty();
   container.classList.add("inline-graph-container");
   const width = Math.max(container.clientWidth, 300);
-  const height = blockHeight || HEIGHT;
+  const height = graph.height || HEIGHT;
   const svg = svgEl("svg", { width: "100%", height });
   svg.classList.add("inline-graph-svg");
   container.appendChild(svg);
@@ -108,7 +115,7 @@ function render(container, nodes, edges, blockHeight) {
   svg.appendChild(defs);
   const tip = container.createDiv();
   tip.classList.add("inline-graph-tooltip");
-  const graphNodes = nodes.map((node) => ({
+  const graphNodes = graph.nodes.map((node) => ({
     ...node,
     x: 0,
     y: 0,
@@ -126,14 +133,19 @@ function render(container, nodes, edges, blockHeight) {
     n.vy = 0;
     n.fixed = false;
   });
-  const byId = Object.fromEntries(graphNodes.map((n) => [n.id, n]));
-  const links = edges.map((e) => ({ s: byId[e.source], t: byId[e.target], directed: e.directed })).filter((l) => Boolean(l.s && l.t)).map((link) => ({ ...link, el: svgEl("line", {}) }));
+  const positionedByNode = new Map(graph.nodes.map((node, index) => [node, graphNodes[index]]));
+  const links = graph.connections.map((connection) => ({
+    s: positionedByNode.get(connection.source),
+    t: positionedByNode.get(connection.target),
+    connection,
+    el: svgEl("line", {})
+  }));
   links.forEach((l) => {
     const line = svgEl("line", {
       stroke: "var(--background-modifier-border)",
       "stroke-width": 1.5
     });
-    if (l.directed) line.setAttribute("marker-end", `url(#${markerId})`);
+    if (l.connection.edge.directed) line.setAttribute("marker-end", `url(#${markerId})`);
     svg.appendChild(line);
     l.el = line;
   });
@@ -245,7 +257,7 @@ function render(container, nodes, edges, blockHeight) {
     links.forEach((l) => {
       let x2 = l.t.x;
       let y2 = l.t.y;
-      if (l.directed) {
+      if (l.connection.edge.directed) {
         const dx = l.t.x - l.s.x;
         const dy = l.t.y - l.s.y;
         const d = Math.max(Math.hypot(dx, dy), 1);
@@ -288,8 +300,8 @@ var InlineGraphPlugin = class extends import_obsidian.Plugin {
   onload() {
     this.registerMarkdownCodeBlockProcessor("gr", (source, el) => {
       try {
-        const { nodes, edges, height } = parseGr(source);
-        window.requestAnimationFrame(() => render(el, nodes, edges, height));
+        const graph = parseGr(source);
+        window.requestAnimationFrame(() => render(el, graph));
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         el.createEl("pre", { text: "gr error: " + message });
