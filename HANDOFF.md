@@ -10,6 +10,8 @@ A minimal Obsidian plugin that registers a markdown code block processor for the
 
 ## File map
 
+TODO: Change the description so that `main.js` does not contain everything, it is the entry point to `src/`
+
 ```
 manifest.json     Obsidian plugin manifest (id: inline-graph), repo root
 main.js           Everything: parser, force simulation, SVG renderer, plugin class, repo root
@@ -23,6 +25,7 @@ README.md, HANDOFF.md, LICENSE, .gitignore   repo docs
 
 `manifest.json` and `main.js` live at the **repo root** (moved here from a former `inline-graph/` subfolder). This matches what BRAT and the community plugin store expect: the obsidian-releases review bot fetches `manifest.json` directly from the repo root via a raw GitHub URL on the default branch, and BRAT can install straight from the repo root too. GitHub release assets (`manifest.json`, `main.js`) are still what the Obsidian plugin installer and BRAT actually download at install time — see "Release process" below.
 
+TODO: The way the project is structured shouldn't require it, BRAT and the community plugin store only have it as project styling. Change the instructions to match.
 For manual installs, copy `manifest.json` and `main.js` into a folder named `inline-graph` inside `Vault/.obsidian/plugins/` (the destination folder name is what matters to Obsidian, not the source repo layout) — see README.md for exact steps.
 
 We deliberately chose "move" over "duplicate" (keeping a second copy under `inline-graph/` in sync with the root copy) because a duplicate is a drift hazard: every future version bump would require remembering to update both copies, and a stale duplicate would fail store validation silently. A single root copy has no such failure mode.
@@ -68,6 +71,7 @@ Known limitation: ids are `\w`-only, so no spaces/CJK in ids (use `name` for dis
 
 ## Dev tooling (added for community-store submission)
 
+TODO: The new project structure automatically builds into `main.js`, the final product should already be built into `main.js` after development testing.
 `npm install` pulls in `eslint`, `eslint-plugin-obsidianmd`, and `@typescript-eslint/parser` as devDependencies — nothing here is bundled into `main.js` or shipped; it exists purely to run `npm run lint` locally. `eslint-plugin-obsidianmd`'s recommended config is what pushed two real changes into `main.js`:
 
 - **`styles.css` exists now** because the linter's `no-static-styles-assignment` rule (an error, not a warning) flags any `element.style.x = '<literal>'`. All the static/toggle-style assignments (`position: relative`, `display: block/none`, cursor `grab`/`grabbing`) moved to CSS classes (`inline-graph-container`, `inline-graph-svg`, `inline-graph-tooltip` + `.is-visible`, `inline-graph-node` + `.is-dragging`) toggled via `classList`. Truly dynamic, per-frame values (`tip.style.left/top`, computed from node position) are untouched — those aren't literals and the rule doesn't flag them.

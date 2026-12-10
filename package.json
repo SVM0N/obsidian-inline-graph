@@ -6,7 +6,9 @@
   "main": "main.js",
   "scripts": {
     "lint": "eslint .",
-    "test": "node test/parseGr.test.js"
+    "test": "node test/parseGr.test.js",
+    "dev": "esbuild src/main.js --bundle --platform=browser --format=cjs --external:obsidian --outfile=main.js --watch",
+    "build": "esbuild src/main.js --bundle --platform=browser --format=cjs --external:obsidian --outfile=main.js"
   },
   "repository": {
     "type": "git",
@@ -26,6 +28,7 @@
   "homepage": "https://github.com/SVM0N/obsidian-inline-graph#readme",
   "devDependencies": {
     "@typescript-eslint/parser": "^8.64.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-plugin-obsidianmd": "^0.4.1"
   }
