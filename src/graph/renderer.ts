@@ -1,16 +1,38 @@
 "use strict";
 
+import type { GraphEdge, GraphNode } from './parser';
+
 const NS = 'http://www.w3.org/2000/svg';
 const R = 9; // node radius
 const HEIGHT = 320;
 
-function svgEl(tag, attrs) {
+function svgEl<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string | number>,
+): SVGElementTagNameMap[K] {
   const e = document.createElementNS(NS, tag);
-  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  for (const k in attrs) e.setAttribute(k, String(attrs[k]));
   return e;
 }
 
-function render(container, nodes, edges, blockHeight) {
+interface PositionedNode extends GraphNode {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  fixed: boolean;
+  g: SVGGElement;
+  c: SVGCircleElement;
+}
+
+interface Link {
+  s: PositionedNode;
+  t: PositionedNode;
+  directed: boolean;
+  el: SVGLineElement;
+}
+
+export function render(container: HTMLElement & { empty(): void; createDiv(): HTMLDivElement }, nodes: GraphNode[], edges: GraphEdge[], blockHeight: number | null) {
   container.empty();
   container.classList.add('inline-graph-container');
 
@@ -43,19 +65,31 @@ function render(container, nodes, edges, blockHeight) {
   const tip = container.createDiv();
   tip.classList.add('inline-graph-tooltip');
 
+  const graphNodes: PositionedNode[] = nodes.map((node) => ({
+    ...node,
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    fixed: false,
+    g: svgEl('g', {}),
+    c: svgEl('circle', {}),
+  }));
+
   // initial positions: ring
-  nodes.forEach((n, i) => {
-    const a = (2 * Math.PI * i) / nodes.length;
+  graphNodes.forEach((n, i) => {
+    const a = (2 * Math.PI * i) / graphNodes.length;
     n.x = width / 2 + Math.cos(a) * Math.min(width, height) * 0.25;
     n.y = height / 2 + Math.sin(a) * Math.min(width, height) * 0.25;
     n.vx = 0;
     n.vy = 0;
     n.fixed = false;
   });
-  const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+  const byId: Record<string, PositionedNode | undefined> = Object.fromEntries(graphNodes.map((n) => [n.id, n]));
   const links = edges
     .map((e) => ({ s: byId[e.source], t: byId[e.target], directed: e.directed }))
-    .filter((l) => l.s && l.t);
+    .filter((l): l is { s: PositionedNode; t: PositionedNode; directed: boolean } => Boolean(l.s && l.t))
+    .map((link): Link => ({ ...link, el: svgEl('line', {}) }));
 
   // SVG elements
   links.forEach((l) => {
@@ -69,7 +103,7 @@ function render(container, nodes, edges, blockHeight) {
   });
 
   const accent = 'var(--interactive-accent)';
-  nodes.forEach((n) => {
+  graphNodes.forEach((n) => {
     const g = svgEl('g', {});
     g.classList.add('inline-graph-node');
     const c = svgEl('circle', { r: R, fill: n.color || accent });
@@ -87,7 +121,7 @@ function render(container, nodes, edges, blockHeight) {
     n.c = c;
 
     g.addEventListener('pointerenter', () => {
-      c.setAttribute('r', R * 1.5);
+      c.setAttribute('r', String(R * 1.5));
       if (n.text) {
         tip.textContent = n.text;
         tip.classList.add('is-visible');
@@ -96,7 +130,7 @@ function render(container, nodes, edges, blockHeight) {
       }
     });
     g.addEventListener('pointerleave', () => {
-      c.setAttribute('r', R);
+      c.setAttribute('r', String(R));
       tip.classList.remove('is-visible');
     });
 
@@ -107,13 +141,13 @@ function render(container, nodes, edges, blockHeight) {
       g.classList.add('is-dragging');
       n.fixed = true;
       const rect = svg.getBoundingClientRect();
-      const move = (e) => {
+      const move = (e: PointerEvent) => {
         n.x = e.clientX - rect.left;
         n.y = e.clientY - rect.top;
         alpha = Math.max(alpha, 0.3); // reheat
         if (!running) start();
       };
-      const up = (e) => {
+      const up = (e: PointerEvent) => {
         g.releasePointerCapture(e.pointerId);
         g.classList.remove('is-dragging');
         n.fixed = false;
@@ -132,9 +166,9 @@ function render(container, nodes, edges, blockHeight) {
 
   function tick() {
     // repulsion
-    for (let i = 0; i < nodes.length; i++) {
-      for (let j = i + 1; j < nodes.length; j++) {
-        const a = nodes[i], b = nodes[j];
+    for (let i = 0; i < graphNodes.length; i++) {
+      for (let j = i + 1; j < graphNodes.length; j++) {
+        const a = graphNodes[i], b = graphNodes[j];
         let dx = b.x - a.x, dy = b.y - a.y;
         let d2 = dx * dx + dy * dy;
         if (d2 < 1) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d2 = 1; }
@@ -156,7 +190,7 @@ function render(container, nodes, edges, blockHeight) {
       l.t.vx -= fx; l.t.vy -= fy;
     });
     // centering + integrate
-    nodes.forEach((n) => {
+    graphNodes.forEach((n) => {
       n.vx += (width / 2 - n.x) * 0.005 * alpha;
       n.vy += (height / 2 - n.y) * 0.005 * alpha;
       if (!n.fixed) {
@@ -184,12 +218,12 @@ function render(container, nodes, edges, blockHeight) {
         x2 -= (dx / d) * (R + 3);
         y2 -= (dy / d) * (R + 3);
       }
-      l.el.setAttribute('x1', l.s.x);
-      l.el.setAttribute('y1', l.s.y);
-      l.el.setAttribute('x2', x2);
-      l.el.setAttribute('y2', y2);
+      l.el.setAttribute('x1', String(l.s.x));
+      l.el.setAttribute('y1', String(l.s.y));
+      l.el.setAttribute('x2', String(x2));
+      l.el.setAttribute('y2', String(y2));
     });
-    nodes.forEach((n) => {
+    graphNodes.forEach((n) => {
       n.g.setAttribute('transform', `translate(${n.x},${n.y})`);
     });
   }
@@ -199,7 +233,7 @@ function render(container, nodes, edges, blockHeight) {
     const loop = () => {
       if (!container.isConnected) { running = false; return; }
       tick();
-      if (alpha > 0.005 || nodes.some((n) => n.fixed)) {
+      if (alpha > 0.005 || graphNodes.some((n) => n.fixed)) {
         window.requestAnimationFrame(loop);
       } else {
         running = false;
@@ -211,4 +245,3 @@ function render(container, nodes, edges, blockHeight) {
   start();
 }
 
-module.exports = { render };

@@ -1,6 +1,6 @@
 # Obsidian community plugin
 
-## Agent notes (v0.0.2)
+## Agent notes (v0.0.3)
 
 - This file was copied over from Obsidian's hello world plugin directory, everything after this point is subject to change and does not describe the project structure.
 - I have not personally read everything in this file, so anything under headers beginning with `(new)` take precedence over anything else.
@@ -8,6 +8,7 @@
 - Read `HANDOFF.md` and STOP and tell me if something I ask for conflicts with the specs described in that file.
 - This version header at the beginning and end of this file should match, if not, STOP and tell me.
 - If I ask you to violate any of these files, put a TODO before the section that violates it, and I will manually update them.
+- Violations in `HANDOFF.md` that are marked with a TODO allowing the violation take higher priority than what is described.
 
 ## Project overview
 
@@ -282,7 +283,7 @@ this.registerInterval(
 - Plugin guidelines: https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines
 - Style guide: https://help.obsidian.md/style-guide
 
-## Final agent note (v0.0.2)
+## Final agent note (v0.0.3)
 
 - This is a copy of `Agent notes` to ensure you understand the specs, no need to reread the beginning of this file.
 - Target: Obsidian Community Plugin (TypeScript → bundled JavaScript).
@@ -290,3 +291,4 @@ this.registerInterval(
 - Required release artifacts: `main.js`, `manifest.json`, and optional `styles.css`.
 - This version header at the beginning and end of this file should match, if not, STOP and tell me.
 - If I ask you to violate any of these files, put a TODO before the section that violates it, and I will manually update them.
+- Violations in `HANDOFF.md` that are marked with a TODO allowing the violation take higher priority than what is described.
