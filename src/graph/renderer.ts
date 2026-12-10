@@ -22,15 +22,18 @@ interface RenderSurface {
   markerId: string;
 }
 
-export function render(
-  container: GraphContainer,
-  graph: Graph,
-): void {
+export function render(container: GraphContainer, graph: Graph): void {
   const surface = createRenderSurface(container, graph);
   const nodes = positionNodes(graph.nodes, surface.width, surface.height);
   const links = createLinks(graph, nodes, surface.svg, surface.markerId);
   createNodeElements(nodes, surface.svg);
-  const reheat = startSimulation(container, nodes, links, surface.width, surface.height);
+  const reheat = startSimulation(
+    container,
+    nodes,
+    links,
+    surface.width,
+    surface.height,
+  );
   attachNodeInteractions(nodes, surface, reheat);
 }
 
@@ -125,6 +128,12 @@ function attachNodeInteractions(
   reheat: () => void,
 ): void {
   nodes.forEach((node) =>
-    attachInteractions(node, surface.svg, surface.tooltip, surface.width, reheat),
+    attachInteractions(
+      node,
+      surface.svg,
+      surface.tooltip,
+      surface.width,
+      reheat,
+    ),
   );
 }
