@@ -12,7 +12,10 @@ A minimal Obsidian plugin that registers a markdown code block processor for the
 
 ```
 manifest.json     Obsidian plugin manifest (id: inline-graph), repo root
-main.js           Everything: parser, force simulation, SVG renderer, plugin class, repo root
+main.js           Bundled output from src/main.ts, repo root
+src/main.ts       Plugin class and code block processor
+src/graph/        Graph model, parser, and renderer entry point
+src/graph/renderer/ SVG helpers, positioning, interactions, and simulation
 styles.css        CSS classes toggled from main.js (see "Dev tooling" re: why this exists), repo root
 versions.json     minAppVersion mapping, required if submitted to the community plugin store
 package.json      Dev tooling only (eslint, smoke test) — not part of the shipped plugin
@@ -23,32 +26,33 @@ README.md, HANDOFF.md, LICENSE, .gitignore   repo docs
 
 `manifest.json` and `main.js` live at the **repo root** (moved here from a former `inline-graph/` subfolder). This matches what BRAT and the community plugin store expect: the obsidian-releases review bot fetches `manifest.json` directly from the repo root via a raw GitHub URL on the default branch, and BRAT can install straight from the repo root too. GitHub release assets (`manifest.json`, `main.js`) are still what the Obsidian plugin installer and BRAT actually download at install time — see "Release process" below.
 
+TODO: The way the project is structured shouldn't require it, BRAT and the community plugin store only have it as project styling. Change the instructions to match.
 For manual installs, copy `manifest.json` and `main.js` into a folder named `inline-graph` inside `Vault/.obsidian/plugins/` (the destination folder name is what matters to Obsidian, not the source repo layout) — see README.md for exact steps.
 
 We deliberately chose "move" over "duplicate" (keeping a second copy under `inline-graph/` in sync with the root copy) because a duplicate is a drift hazard: every future version bump would require remembering to update both copies, and a stale duplicate would fail store validation silently. A single root copy has no such failure mode.
 
-`main.js` is plain CommonJS (`require('obsidian')`, `module.exports`). Obsidian loads it directly, which is why there is no build step. If you ever add npm dependencies you will need to introduce esbuild/rollup and bundle to `main.js`; until then, do not.
+`main.js` is bundled CommonJS output. Run `npm run build` to compile and bundle `src/main.ts` with esbuild; `obsidian` remains external for the plugin loader.
 
-## main.js structure
+## Source structure
 
 Three sections, top to bottom:
 
-### 1. `parseGr(source)`
+### 1. `GrParser` (`src/graph/parser.ts`)
 
 Regex-based, intentionally forgiving. Splits the block at the first `[` into an edge part and a metadata part.
 
 - Optional first-line directive `height=NNN` is consumed before anything else and returned as `height` (null if absent). It must be alone on the first line; `height=` anywhere else is treated as ordinary content.
-- Edge regex: `([A-Za-z0-9_]+)\s*(->|-)\s*([A-Za-z0-9_]+)` applied globally; `->` marks a directed edge (the alternation tries `->` first, so ordering matters). Separators between pairs (`;`, newlines, whitespace) are never matched, so they need no handling.
+- Edge syntax: `a-b` and `a->b` optionally accept numeric weights in parentheses, such as `a-b(2.5)` or `a->b (5)`. `->` marks a directed edge. Separators between pairs (`;`, newlines, whitespace) are never matched, so they need no handling.
 - Metadata regex: `id:{...}` entries, with `key="value"` pairs inside.
 - Every id seen in either section becomes a node. Defaults: `name` = id, `color` = empty string (renderer falls back to `var(--interactive-accent)`), `text` = empty (no tooltip).
 - Throws if zero nodes parse; the processor catches and renders the error message in a `<pre>`.
 
 Known limitation: ids are `\w`-only, so no spaces/CJK in ids (use `name` for display). Quotes inside `text` values are not escapable.
 
-### 2. Renderer + simulation (`render(container, nodes, edges)`)
+### 2. Renderer (`src/graph/renderer.ts` and `src/graph/renderer/`)
 
-- Builds one `<svg>` (100% width; height = per-block `height` directive or the `HEIGHT` constant, 320px) plus an absolutely positioned tooltip `<div>` inside the block container.
-- A `<defs><marker>` arrowhead is created per block with a randomized id (`url(#id)` resolves document-wide, so a fixed id would clash when a note has several graphs). Directed lines get `marker-end`, and `draw()` shortens their target endpoint by `R + 3` so the arrowhead sits at the circle's edge instead of underneath it.
+- `renderer.ts` coordinates the SVG, tooltip, nodes, links, interactions, and simulation. `renderer/svg.ts` creates SVG elements and arrowheads; `renderer/types.ts` defines positioned nodes and initial layout; `renderer/interactions.ts` handles hover and drag; `renderer/simulation.ts` owns the force loop and drawing.
+- A `<defs><marker>` arrowhead is created per block with a randomized id (`url(#id)` resolves document-wide, so a fixed id would clash when a note has several graphs). Directed lines get `marker-end`, and `draw()` shortens their target endpoint by `R + 3` so the arrowhead sits at the circle's edge instead of underneath it. Numeric edge weights are SVG text labels positioned at each edge's midpoint on every draw.
 - Initial node positions on a ring to avoid degenerate overlaps.
 - Simulation per tick:
   - Pairwise repulsion, force `2500 / d²` (constant inline)
@@ -68,6 +72,7 @@ Known limitation: ids are `\w`-only, so no spaces/CJK in ids (use `name` for dis
 
 ## Dev tooling (added for community-store submission)
 
+TODO: The new project structure automatically builds into `main.js`, the final product should already be built into `main.js` after development testing.
 `npm install` pulls in `eslint`, `eslint-plugin-obsidianmd`, and `@typescript-eslint/parser` as devDependencies — nothing here is bundled into `main.js` or shipped; it exists purely to run `npm run lint` locally. `eslint-plugin-obsidianmd`'s recommended config is what pushed two real changes into `main.js`:
 
 - **`styles.css` exists now** because the linter's `no-static-styles-assignment` rule (an error, not a warning) flags any `element.style.x = '<literal>'`. All the static/toggle-style assignments (`position: relative`, `display: block/none`, cursor `grab`/`grabbing`) moved to CSS classes (`inline-graph-container`, `inline-graph-svg`, `inline-graph-tooltip` + `.is-visible`, `inline-graph-node` + `.is-dragging`) toggled via `classList`. Truly dynamic, per-frame values (`tip.style.left/top`, computed from node position) are untouched — those aren't literals and the rule doesn't flag them.

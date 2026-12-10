@@ -28,10 +28,10 @@ node2:{name="Name2",color="blue",text="hello world2"}
 <edges> : [ <node metadata> ]
 ```
 
-**Edges** are pairs of node ids joined by `-` (undirected) or `->` (directed, rendered with an arrowhead), separated by `;` (newlines are fine too):
+**Edges** are pairs of node ids joined by `-` (undirected) or `->` (directed, rendered with an arrowhead). An optional numeric weight can follow in parentheses, with or without a space. Separate edges with `;` (newlines are fine too):
 
 ```
-a-b; b->c; a-c
+a-b; b->c (5); a-c(2.5)
 ```
 
 **Height** of the graph defaults to 320px. Override it per block with a directive on the first line:
