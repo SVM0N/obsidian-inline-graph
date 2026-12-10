@@ -1,11 +1,14 @@
 "use strict";
 
 import { Plugin } from "obsidian";
-import { parseGr } from "./graph/parser";
+import { deserializeGraph, GrParser, parseGr, serializeGraph } from "./graph/parser";
 import { render } from "./graph/renderer";
 
 class InlineGraphPlugin extends Plugin {
   static parseGr = parseGr;
+  static GrParser = GrParser;
+  static serializeGraph = serializeGraph;
+  static deserializeGraph = deserializeGraph;
 
   onload() {
     this.registerMarkdownCodeBlockProcessor("gr", (source, el) => {

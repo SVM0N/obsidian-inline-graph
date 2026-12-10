@@ -18,8 +18,11 @@ Module._load = function (request, parent, isMain) {
   }
   return originalLoad.call(this, request, parent, isMain);
 };
-const { parseGr, serializeGraph, deserializeGraph } = require('../main.js');
+const { default: PluginClass } = require('../main.js');
+const { parseGr, GrParser, serializeGraph, deserializeGraph } = PluginClass;
 Module._load = originalLoad;
+
+const parser = new GrParser();
 
 let failures = 0;
 function check(name, fn) {
@@ -34,7 +37,7 @@ function check(name, fn) {
 }
 
 check('full syntax: height directive, undirected + directed edges, metadata', () => {
-  const graph = parseGr(
+  const graph = parser.parse(
     'height=480\na-b; b->c\n[\na:{name="Alpha",color="red",text="hi"}\n]'
   );
   assert.strictEqual(graph.height, 480);
@@ -52,7 +55,7 @@ check('full syntax: height directive, undirected + directed edges, metadata', ()
 });
 
 check('edges only, no metadata block, no height directive', () => {
-  const graph = parseGr('a-b; b-c');
+  const graph = parser.parse('a-b; b-c');
   assert.strictEqual(graph.height, null);
   assert.strictEqual(graph.connections.length, 2);
   assert.strictEqual(graph.nodes.length, 3);
@@ -64,7 +67,7 @@ check('edges only, no metadata block, no height directive', () => {
 });
 
 check('id only present in metadata becomes a standalone node', () => {
-  const graph = parseGr('a-b [ c:{name="Solo"} ]');
+  const graph = parser.parse('a-b [ c:{name="Solo"} ]');
   assert.strictEqual(graph.connections.length, 1);
   assert.strictEqual(graph.nodes.length, 3);
   const c = graph.nodes.find((n) => n.id === 'c');
@@ -72,12 +75,12 @@ check('id only present in metadata becomes a standalone node', () => {
 });
 
 check('serialized graph restores shared node references', () => {
-  const graph = deserializeGraph(serializeGraph(parseGr('a-b; b-c')));
+  const graph = deserializeGraph(serializeGraph(parser.parse('a-b; b-c')));
   assert.strictEqual(graph.connections[0].target, graph.connections[1].source);
 });
 
 check('throws when no nodes parse', () => {
-  assert.throws(() => parseGr('   '), /no nodes found/);
+  assert.throws(() => parser.parse('   '), /no nodes found/);
 });
 
 if (failures > 0) {
