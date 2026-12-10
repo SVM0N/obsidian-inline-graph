@@ -42,7 +42,7 @@ Three sections, top to bottom:
 Regex-based, intentionally forgiving. Splits the block at the first `[` into an edge part and a metadata part.
 
 - Optional first-line directive `height=NNN` is consumed before anything else and returned as `height` (null if absent). It must be alone on the first line; `height=` anywhere else is treated as ordinary content.
-- Edge regex: `([A-Za-z0-9_]+)\s*(->|-)\s*([A-Za-z0-9_]+)` applied globally; `->` marks a directed edge (the alternation tries `->` first, so ordering matters). Separators between pairs (`;`, newlines, whitespace) are never matched, so they need no handling.
+- Edge syntax: `a-b` and `a->b` optionally accept numeric weights in parentheses, such as `a-b(2.5)` or `a->b (5)`. `->` marks a directed edge. Separators between pairs (`;`, newlines, whitespace) are never matched, so they need no handling.
 - Metadata regex: `id:{...}` entries, with `key="value"` pairs inside.
 - Every id seen in either section becomes a node. Defaults: `name` = id, `color` = empty string (renderer falls back to `var(--interactive-accent)`), `text` = empty (no tooltip).
 - Throws if zero nodes parse; the processor catches and renders the error message in a `<pre>`.
@@ -52,7 +52,7 @@ Known limitation: ids are `\w`-only, so no spaces/CJK in ids (use `name` for dis
 ### 2. Renderer (`src/graph/renderer.ts` and `src/graph/renderer/`)
 
 - `renderer.ts` coordinates the SVG, tooltip, nodes, links, interactions, and simulation. `renderer/svg.ts` creates SVG elements and arrowheads; `renderer/types.ts` defines positioned nodes and initial layout; `renderer/interactions.ts` handles hover and drag; `renderer/simulation.ts` owns the force loop and drawing.
-- A `<defs><marker>` arrowhead is created per block with a randomized id (`url(#id)` resolves document-wide, so a fixed id would clash when a note has several graphs). Directed lines get `marker-end`, and `draw()` shortens their target endpoint by `R + 3` so the arrowhead sits at the circle's edge instead of underneath it.
+- A `<defs><marker>` arrowhead is created per block with a randomized id (`url(#id)` resolves document-wide, so a fixed id would clash when a note has several graphs). Directed lines get `marker-end`, and `draw()` shortens their target endpoint by `R + 3` so the arrowhead sits at the circle's edge instead of underneath it. Numeric edge weights are SVG text labels positioned at each edge's midpoint on every draw.
 - Initial node positions on a ring to avoid degenerate overlaps.
 - Simulation per tick:
   - Pairwise repulsion, force `2500 / d²` (constant inline)

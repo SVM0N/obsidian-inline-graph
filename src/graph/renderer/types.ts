@@ -20,6 +20,7 @@ export interface Link {
   t: PositionedNode;
   connection: Connection;
   el: SVGLineElement;
+  weightLabel: SVGTextElement | null;
 }
 
 export function positionNodes(

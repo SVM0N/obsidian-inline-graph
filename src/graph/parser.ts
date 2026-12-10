@@ -20,7 +20,7 @@ export interface SerializedGraph {
   }>;
   connections: Array<{
     sourceId: string;
-    edge: { directed: boolean; metadata: Record<string, string> };
+    edge: { directed: boolean; weight?: number | null; metadata: Record<string, string> };
     targetId: string;
   }>;
   height: number | null;
@@ -37,7 +37,7 @@ export function serializeGraph(graph: Graph): SerializedGraph {
     })),
     connections: graph.connections.map(({ source, edge, target }) => ({
       sourceId: source.id,
-      edge: { directed: edge.directed, metadata: { ...edge.metadata } },
+      edge: { directed: edge.directed, weight: edge.weight, metadata: { ...edge.metadata } },
       targetId: target.id,
     })),
     height: graph.height,
@@ -57,7 +57,7 @@ export function deserializeGraph(data: SerializedGraph): Graph {
       throw new Error("connection references an unknown node");
     return new Connection(
       source,
-      new Edge(edge.directed, { ...edge.metadata }),
+      new Edge(edge.directed, { ...edge.metadata }, edge.weight ?? null),
       target,
     );
   });
@@ -90,15 +90,17 @@ export class GrParser {
       sourceId: string;
       directed: boolean;
       targetId: string;
+      weight: number | null;
     }> = [];
     const ids = new Set<string>();
-    const edgeRe = /([A-Za-z0-9_]+)\s*(->|-)\s*([A-Za-z0-9_]+)/g;
+    const edgeRe = /([A-Za-z0-9_]+)\s*(->|-)\s*([A-Za-z0-9_]+)(?:\s*\(\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*\))?/g;
     let m: RegExpExecArray | null;
     while ((m = edgeRe.exec(edgePart))) {
       rawConnections.push({
         sourceId: m[1],
         directed: m[2] === "->",
         targetId: m[3],
+        weight: m[4] === undefined ? null : Number(m[4]),
       });
       ids.add(m[1]);
       ids.add(m[3]);
@@ -128,10 +130,10 @@ export class GrParser {
     );
     const byId = new Map(nodes.map((node) => [node.id, node]));
     const connections = rawConnections.map(
-      ({ sourceId, directed, targetId }) =>
+      ({ sourceId, directed, targetId, weight }) =>
         new Connection(
           byId.get(sourceId)!,
-          new Edge(directed),
+          new Edge(directed, {}, weight),
           byId.get(targetId)!,
         ),
     );

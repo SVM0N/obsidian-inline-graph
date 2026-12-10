@@ -26,6 +26,10 @@ export function startSimulation(
       link.el.setAttribute("y1", String(link.s.y));
       link.el.setAttribute("x2", String(x2));
       link.el.setAttribute("y2", String(y2));
+      if (link.weightLabel) {
+        link.weightLabel.setAttribute("x", String((link.s.x + link.t.x) / 2));
+        link.weightLabel.setAttribute("y", String((link.s.y + link.t.y) / 2));
+      }
     });
     nodes.forEach((node) =>
       node.g.setAttribute("transform", `translate(${node.x},${node.y})`),
