@@ -11,17 +11,33 @@ export { Node } from "./node";
 
 /** ID-based shape used for JSON persistence; references are reconstructed on load. */
 export interface SerializedGraph {
-  nodes: Node[];
-  connections: Array<{ sourceId: string; edge: Edge; targetId: string }>;
+  nodes: Array<{
+    id: string;
+    name: string;
+    color: string;
+    text: string;
+    metadata: Record<string, string>;
+  }>;
+  connections: Array<{
+    sourceId: string;
+    edge: { directed: boolean; metadata: Record<string, string> };
+    targetId: string;
+  }>;
   height: number | null;
 }
 
 export function serializeGraph(graph: Graph): SerializedGraph {
   return {
-    nodes: graph.nodes.map((node) => ({ ...node, metadata: { ...node.metadata } })),
+    nodes: graph.nodes.map((node) => ({
+      id: node.id,
+      name: node.name,
+      color: node.color,
+      text: node.text,
+      metadata: { ...node.metadata },
+    })),
     connections: graph.connections.map(({ source, edge, target }) => ({
       sourceId: source.id,
-      edge: { ...edge, metadata: { ...edge.metadata } },
+      edge: { directed: edge.directed, metadata: { ...edge.metadata } },
       targetId: target.id,
     })),
     height: graph.height,
@@ -29,13 +45,21 @@ export function serializeGraph(graph: Graph): SerializedGraph {
 }
 
 export function deserializeGraph(data: SerializedGraph): Graph {
-  const nodes = data.nodes.map((node) => new Node(node.id, node.name, node.color, node.text, { ...node.metadata }));
+  const nodes = data.nodes.map(
+    (node) =>
+      new Node(node.id, node.name, node.color, node.text, { ...node.metadata }),
+  );
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const connections = data.connections.map(({ sourceId, edge, targetId }) => {
     const source = byId.get(sourceId);
     const target = byId.get(targetId);
-    if (!source || !target) throw new Error("connection references an unknown node");
-    return new Connection(source, new Edge(edge.directed, { ...edge.metadata }), target);
+    if (!source || !target)
+      throw new Error("connection references an unknown node");
+    return new Connection(
+      source,
+      new Edge(edge.directed, { ...edge.metadata }),
+      target,
+    );
   });
   return new Graph(nodes, connections, data.height);
 }
@@ -62,12 +86,20 @@ export class GrParser {
     }
     edgePart = edgePart.replace(/:\s*$/m, "");
 
-    const rawConnections: Array<{ sourceId: string; directed: boolean; targetId: string }> = [];
+    const rawConnections: Array<{
+      sourceId: string;
+      directed: boolean;
+      targetId: string;
+    }> = [];
     const ids = new Set<string>();
     const edgeRe = /([A-Za-z0-9_]+)\s*(->|-)\s*([A-Za-z0-9_]+)/g;
     let m: RegExpExecArray | null;
     while ((m = edgeRe.exec(edgePart))) {
-      rawConnections.push({ sourceId: m[1], directed: m[2] === "->", targetId: m[3] });
+      rawConnections.push({
+        sourceId: m[1],
+        directed: m[2] === "->",
+        targetId: m[3],
+      });
       ids.add(m[1]);
       ids.add(m[3]);
     }
@@ -84,10 +116,24 @@ export class GrParser {
     }
 
     if (ids.size === 0) throw new Error("no nodes found");
-    const nodes = [...ids].map((id) => new Node(id, meta[id]?.name || id, meta[id]?.color || "", meta[id]?.text || "", { ...(meta[id] || {}) }));
+    const nodes = [...ids].map(
+      (id) =>
+        new Node(
+          id,
+          meta[id]?.name || id,
+          meta[id]?.color || "",
+          meta[id]?.text || "",
+          { ...(meta[id] || {}) },
+        ),
+    );
     const byId = new Map(nodes.map((node) => [node.id, node]));
-    const connections = rawConnections.map(({ sourceId, directed, targetId }) =>
-      new Connection(byId.get(sourceId)!, new Edge(directed), byId.get(targetId)!),
+    const connections = rawConnections.map(
+      ({ sourceId, directed, targetId }) =>
+        new Connection(
+          byId.get(sourceId)!,
+          new Edge(directed),
+          byId.get(targetId)!,
+        ),
     );
     return new Graph(nodes, connections, height);
   }
